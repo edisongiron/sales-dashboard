@@ -1,0 +1,107 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model colores {
+  id                Int                 @id @default(autoincrement())
+  nombre            String              @unique(map: "nombre") @db.VarChar(100)
+  hex               String              @db.VarChar(9)
+  variantesproducto variantesproducto[]
+}
+
+model estado_venta {
+  id     Int      @id @default(autoincrement())
+  estado String?  @db.VarChar(100)
+  ventas ventas[]
+}
+
+model productos {
+  id                Int                 @id @default(autoincrement())
+  titulo            String              @db.VarChar(200)
+  descripcion       String?             @db.Text
+  precio_base       Decimal?            @db.Decimal(10, 2)
+  variantesproducto variantesproducto[]
+}
+
+model tallas {
+  id                Int                 @id @default(autoincrement())
+  nombre            String              @unique(map: "nombre") @db.VarChar(100)
+  variantesproducto variantesproducto[]
+}
+
+model variantesproducto {
+  id           Int            @id @default(autoincrement())
+  producto_id  Int
+  talla_id     Int?
+  color_id     Int?
+  stock        Int?           @default(0)
+  precio       Decimal?       @db.Decimal(10, 2)
+  activo       Boolean        @default(true)
+  deleted_at   DateTime?
+  detalleventa detalleventa[]
+  productos    productos      @relation(fields: [producto_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "variantesproducto_ibfk_1")
+  tallas       tallas?        @relation(fields: [talla_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "variantesproducto_ibfk_2")
+  colores      colores?       @relation(fields: [color_id], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "variantesproducto_ibfk_3")
+
+  @@index([color_id], map: "color_id")
+  @@index([producto_id], map: "producto_id")
+  @@index([talla_id], map: "talla_id")
+}
+
+model ventas {
+  id               Int            @id @default(autoincrement())
+  fecha            DateTime?      @db.Date
+  dni_cliente      String?        @db.VarChar(50)
+  nombre_cliente   String?        @db.VarChar(100)
+  numero_cliente   String?        @db.VarChar(50)
+  nombre_agencia   String?        @db.VarChar(100)
+  estado           Int?
+  monto_total      Decimal?       @db.Decimal(11, 2)
+  monto_adelantado Decimal?       @db.Decimal(11, 2)
+  saldo_pendiente  Decimal?       @db.Decimal(10, 2)
+  ganancia         Decimal?       @db.Decimal(11, 2)
+  vendedor_id      Int?
+  Identificador    String         @db.VarChar(5)
+  detalleventa     detalleventa[]
+  usuarios         usuarios?      @relation(fields: [vendedor_id], references: [id], onUpdate: SetNull, map: "fk_vendedor_id")
+  estado_venta     estado_venta?  @relation(fields: [estado], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "ventas_ibfk_2")
+
+  @@index([estado], map: "estado")
+  @@index([vendedor_id], map: "fk_vendedor_id")
+}
+
+model usuarios {
+  id       Int      @id @default(autoincrement())
+  username String   @unique(map: "username") @db.VarChar(50)
+  password String   @db.VarChar(255)
+  role_id  Int
+  roles    roles    @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "fk_role")
+  ventas   ventas[]
+
+  @@index([role_id], map: "fk_role")
+}
+
+model detalleventa {
+  id                   Int               @id @default(autoincrement())
+  venta_id             Int
+  variante_producto_id Int
+  cantidad             Int
+  precio_unitario      Decimal           @db.Decimal(10, 2)
+  subtotal             Decimal           @db.Decimal(10, 2)
+  ventas               ventas            @relation(fields: [venta_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "detalleventa_ibfk_1")
+  variantesproducto    variantesproducto @relation(fields: [variante_producto_id], references: [id], onUpdate: Restrict, map: "detalleventa_ibfk_2")
+
+  @@index([variante_producto_id], map: "idx_detalle_venta_variante")
+  @@index([venta_id], map: "idx_detalle_venta_venta_id")
+}
+
+model roles {
+  id       Int        @id @default(autoincrement())
+  nombre   String     @db.VarChar(60)
+  usuarios usuarios[]
+}
